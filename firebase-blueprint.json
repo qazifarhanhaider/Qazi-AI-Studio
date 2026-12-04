@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserStudioProfile": {
+      "title": "UserStudioProfile",
+      "description": "Studio preferences and non-secret backend settings for an authenticated creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Creator display name." },
+        "languageCode": { "type": "string", "enum": ["en", "ur"], "description": "Preferred UI language (English or Urdu)." },
+        "backendUrl": { "type": "string", "description": "Optional Cloud Run / Cloud Functions backend base URL." },
+        "allowPaidProviders": { "type": "boolean", "description": "Whether user explicitly permits paid AI providers." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "languageCode", "allowPaidProviders", "createdAt", "updatedAt"]
+    },
+    "StudioProject": {
+      "title": "StudioProject",
+      "description": "An AI movie production project containing story text, settings, and pipeline status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Project title." },
+        "language": { "type": "string", "enum": ["en", "ur", "hi"], "description": "Primary story language." },
+        "storyText": { "type": "string", "description": "Original unmodified story text." },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"], "description": "Target video aspect ratio." },
+        "targetDurationSec": { "type": "integer", "description": "Target total movie duration in seconds." },
+        "totalDurationSec": { "type": "integer", "description": "Sum of scene durations in seconds." },
+        "workflowStage": { "type": "string", "enum": ["draft", "analyzed", "generating", "editing", "exported"], "description": "Current pipeline stage." },
+        "sceneCount": { "type": "integer", "description": "Number of parsed scenes." },
+        "continuityNotes": { "type": "string", "description": "Global visual continuity guide." },
+        "exportedVideoPath": { "type": "string", "description": "Local or remote path to final exported MP4." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "title", "language", "storyText", "aspectRatio", "targetDurationSec", "totalDurationSec", "workflowStage", "sceneCount", "createdAt", "updatedAt"]
+    },
+    "StoryScene": {
+      "title": "StoryScene",
+      "description": "A structured scene parsed from a story with continuity metadata and media references.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Parent project ID." },
+        "sceneNumber": { "type": "integer", "description": "Sequential scene index starting at 1." },
+        "sceneDescription": { "type": "string", "description": "Detailed narrative description." },
+        "characters": { "type": "array", "description": "Character names appearing in this scene (max 20)." },
+        "location": { "type": "string", "description": "Scene setting and location." },
+        "action": { "type": "string", "description": "Character actions and blocking." },
+        "dialogue": { "type": "string", "description": "Spoken character dialogue lines." },
+        "narration": { "type": "string", "description": "Narrator voiceover text." },
+        "camera": { "type": "string", "description": "Camera angle and movement." },
+        "lighting": { "type": "string", "description": "Lighting, mood, and time of day." },
+        "backgroundDetails": { "type": "string", "description": "Props, architecture, and environment continuity details." },
+        "previousSceneReference": { "type": "string", "description": "Continuity link to previous scene." },
+        "imagePrompt": { "type": "string", "description": "Generated prompt for scene keyframe image." },
+        "videoPrompt": { "type": "string", "description": "Generated motion prompt for image-to-video." },
+        "durationSec": { "type": "integer", "description": "Scene duration in seconds." },
+        "continuitySummary": { "type": "string", "description": "AI continuity analysis from scene N-1." },
+        "approvedImagePath": { "type": "string", "description": "Saved local path or URL of approved keyframe image." },
+        "generatedVideoPath": { "type": "string", "description": "Saved local path or URL of generated video clip." },
+        "narrationAudioPath": { "type": "string", "description": "Saved local path of narration audio." },
+        "dialogueAudioPath": { "type": "string", "description": "Saved local path of dialogue audio." },
+        "approvalStatus": { "type": "string", "enum": ["pending", "generated", "approved", "rejected"], "description": "Scene visual approval status." },
+        "videoJobId": { "type": "string", "description": "Active or last remote video job ID." },
+        "videoJobStatus": { "type": "string", "enum": ["idle", "queued", "processing", "completed", "failed"], "description": "Video generation status." },
+        "videoJobError": { "type": "string", "description": "Last provider error message if failed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "projectId", "sceneNumber", "sceneDescription", "characters", "location", "action", "dialogue", "narration", "camera", "lighting", "backgroundDetails", "previousSceneReference", "imagePrompt", "videoPrompt", "durationSec", "approvalStatus", "videoJobStatus", "createdAt", "updatedAt"]
+    },
+    "StudioCharacter": {
+      "title": "StudioCharacter",
+      "description": "Persistent character bible entry with appearance, clothing, voice profile, and reference images.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Optional associated project ID." },
+        "name": { "type": "string", "description": "Character display name." },
+        "appearanceDescription": { "type": "string", "description": "Face, hair, build, and age traits." },
+        "clothingDescription": { "type": "string", "description": "Consistent outfit and accessories." },
+        "voiceProfile": { "type": "string", "description": "Voice style, tone, and TTS preset." },
+        "voiceLanguage": { "type": "string", "enum": ["en", "ur", "hi"], "description": "Primary spoken language." },
+        "voiceGender": { "type": "string", "enum": ["female", "male", "neutral"], "description": "Voice gender classification." },
+        "characterHistory": { "type": "string", "description": "Backstory and continuity notes." },
+        "faceImagePath": { "type": "string", "description": "Saved face reference portrait path." },
+        "fullBodyImagePath": { "type": "string", "description": "Saved full-body reference image path." },
+        "approvalStatus": { "type": "string", "enum": ["draft", "approved"], "description": "Character approval state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "name", "appearanceDescription", "clothingDescription", "voiceProfile", "voiceLanguage", "voiceGender", "characterHistory", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "AiModelProvider": {
+      "title": "AiModelProvider",
+      "description": "Non-secret AI model provider registry entry (API keys are stored locally only, never in Firestore).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "providerName": { "type": "string", "description": "Provider name (e.g., Firebase AI Logic, Hugging Face, Kokoro TTS)." },
+        "modelName": { "type": "string", "description": "Model identifier." },
+        "capability": { "type": "string", "enum": ["story", "image", "voice", "video"], "description": "Supported AI capability." },
+        "endpointUrl": { "type": "string", "description": "API endpoint URL." },
+        "pricingTier": { "type": "string", "enum": ["free", "freemium", "paid"], "description": "Cost tier." },
+        "usageLimitNote": { "type": "string", "description": "Rate limit or quota note." },
+        "providerStatus": { "type": "string", "enum": ["ready", "unconfigured", "error", "testing"], "description": "Connection status." },
+        "lastError": { "type": "string", "description": "Last connection error if any." },
+        "enabled": { "type": "boolean", "description": "Whether provider is enabled." },
+        "preferred": { "type": "boolean", "description": "Whether provider is preferred for its capability." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "providerName", "modelName", "capability", "endpointUrl", "pricingTier", "providerStatus", "enabled", "preferred", "createdAt", "updatedAt"]
+    },
+    "GenerationJob": {
+      "title": "GenerationJob",
+      "description": "Tracked asynchronous generation or render job.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Associated project ID." },
+        "sceneId": { "type": "string", "description": "Optional associated scene ID." },
+        "jobType": { "type": "string", "enum": ["image", "voice", "video", "export"], "description": "Type of generation job." },
+        "providerName": { "type": "string", "description": "Provider handling this job." },
+        "jobStatus": { "type": "string", "enum": ["queued", "processing", "completed", "failed"], "description": "Current job state." },
+        "progressPercent": { "type": "integer", "description": "Progress percentage 0..100." },
+        "outputPath": { "type": "string", "description": "Resulting media file path or URL." },
+        "errorMessage": { "type": "string", "description": "Failure reason if failed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "projectId", "jobType", "providerName", "jobStatus", "progressPercent", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudioProfile" },
+      "description": "Authenticated user studio profile and preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/StudioProject" },
+      "description": "User's AI movie projects."
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/StoryScene" },
+      "description": "Structured scenes belonging to a specific project."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/StudioCharacter" },
+      "description": "Persistent user character library."
+    },
+    "/users/{userId}/models/{providerId}": {
+      "schema": { "$ref": "#/entities/AiModelProvider" },
+      "description": "Dynamic AI model registry entries (non-secret metadata only)."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/GenerationJob" },
+      "description": "Tracked media generation and MP4 export jobs."
+    }
+  }
+}

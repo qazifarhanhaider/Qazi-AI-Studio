@@ -1,0 +1,282 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserStudioProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.languageCode in ['en', 'ur'] &&
+             isValidOptString(data, 'backendUrl', 500) &&
+             data.allowPaidProviders is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudioProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.language in ['en', 'ur', 'hi'] &&
+             data.storyText is string && data.storyText.size() <= 500000 &&
+             data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+             data.targetDurationSec is int && data.targetDurationSec >= 5 && data.targetDurationSec <= 7200 &&
+             data.totalDurationSec is int && data.totalDurationSec >= 0 && data.totalDurationSec <= 7200 &&
+             data.workflowStage in ['draft', 'analyzed', 'generating', 'editing', 'exported'] &&
+             data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 500 &&
+             isValidOptString(data, 'continuityNotes', 10000) &&
+             isValidOptString(data, 'exportedVideoPath', 1000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoryScene(data, userId, projectId) {
+      return data.userId is string && data.userId == userId &&
+             data.projectId is string && data.projectId == projectId &&
+             data.sceneNumber is int && data.sceneNumber >= 1 && data.sceneNumber <= 500 &&
+             data.sceneDescription is string && data.sceneDescription.size() <= 10000 &&
+             data.characters is list && data.characters.size() <= 20 &&
+             (data.characters.size() == 0 || (data.characters[0] is string && data.characters[0].size() <= 120)) &&
+             data.location is string && data.location.size() <= 500 &&
+             data.action is string && data.action.size() <= 5000 &&
+             data.dialogue is string && data.dialogue.size() <= 10000 &&
+             data.narration is string && data.narration.size() <= 10000 &&
+             data.camera is string && data.camera.size() <= 500 &&
+             data.lighting is string && data.lighting.size() <= 500 &&
+             data.backgroundDetails is string && data.backgroundDetails.size() <= 2000 &&
+             data.previousSceneReference is string && data.previousSceneReference.size() <= 1000 &&
+             data.imagePrompt is string && data.imagePrompt.size() <= 5000 &&
+             data.videoPrompt is string && data.videoPrompt.size() <= 5000 &&
+             data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 600 &&
+             isValidOptString(data, 'continuitySummary', 5000) &&
+             isValidOptString(data, 'approvedImagePath', 1000) &&
+             isValidOptString(data, 'generatedVideoPath', 1000) &&
+             isValidOptString(data, 'narrationAudioPath', 1000) &&
+             isValidOptString(data, 'dialogueAudioPath', 1000) &&
+             data.approvalStatus in ['pending', 'generated', 'approved', 'rejected'] &&
+             isValidOptString(data, 'videoJobId', 200) &&
+             data.videoJobStatus in ['idle', 'queued', 'processing', 'completed', 'failed'] &&
+             isValidOptString(data, 'videoJobError', 2000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudioCharacter(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidOptString(data, 'projectId', 128) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.appearanceDescription is string && data.appearanceDescription.size() <= 5000 &&
+             data.clothingDescription is string && data.clothingDescription.size() <= 5000 &&
+             data.voiceProfile is string && data.voiceProfile.size() <= 500 &&
+             data.voiceLanguage in ['en', 'ur', 'hi'] &&
+             data.voiceGender in ['female', 'male', 'neutral'] &&
+             data.characterHistory is string && data.characterHistory.size() <= 10000 &&
+             isValidOptString(data, 'faceImagePath', 1000) &&
+             isValidOptString(data, 'fullBodyImagePath', 1000) &&
+             data.approvalStatus in ['draft', 'approved'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiModelProvider(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 120 &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 200 &&
+             data.capability in ['story', 'image', 'voice', 'video'] &&
+             data.endpointUrl is string && data.endpointUrl.size() <= 500 &&
+             data.pricingTier in ['free', 'freemium', 'paid'] &&
+             isValidOptString(data, 'usageLimitNote', 500) &&
+             data.providerStatus in ['ready', 'unconfigured', 'error', 'testing'] &&
+             isValidOptString(data, 'lastError', 1000) &&
+             data.enabled is bool &&
+             data.preferred is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGenerationJob(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             isValidOptString(data, 'sceneId', 128) &&
+             data.jobType in ['image', 'voice', 'video', 'export'] &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 120 &&
+             data.jobStatus in ['queued', 'processing', 'completed', 'failed'] &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             isValidOptString(data, 'outputPath', 1000) &&
+             isValidOptString(data, 'errorMessage', 2000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'allowPaidProviders', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'languageCode', 'backendUrl', 'allowPaidProviders', 'createdAt', 'updatedAt']) &&
+                       isValidUserStudioProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserStudioProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'languageCode', 'backendUrl', 'allowPaidProviders', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Projects Subcollection
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'language', 'storyText', 'aspectRatio', 'targetDurationSec', 'totalDurationSec', 'workflowStage', 'sceneCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'language', 'storyText', 'aspectRatio', 'targetDurationSec', 'totalDurationSec', 'workflowStage', 'sceneCount', 'continuityNotes', 'exportedVideoPath', 'createdAt', 'updatedAt']) &&
+                         isValidStudioProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidStudioProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'storyText', 'aspectRatio', 'targetDurationSec', 'totalDurationSec', 'workflowStage', 'sceneCount', 'continuityNotes', 'exportedVideoPath', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        // Scenes Subcollection (Parent Gate verifies project exists)
+        match /scenes/{sceneId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sceneId) &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'sceneNumber', 'sceneDescription', 'characters', 'location', 'action', 'dialogue', 'narration', 'camera', 'lighting', 'backgroundDetails', 'previousSceneReference', 'imagePrompt', 'videoPrompt', 'durationSec', 'approvalStatus', 'videoJobStatus', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'sceneNumber', 'sceneDescription', 'characters', 'location', 'action', 'dialogue', 'narration', 'camera', 'lighting', 'backgroundDetails', 'previousSceneReference', 'imagePrompt', 'videoPrompt', 'durationSec', 'continuitySummary', 'approvedImagePath', 'generatedVideoPath', 'narrationAudioPath', 'dialogueAudioPath', 'approvalStatus', 'videoJobId', 'videoJobStatus', 'videoJobError', 'createdAt', 'updatedAt']) &&
+                           isValidStoryScene(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sceneId) &&
+                           isValidStoryScene(incoming(), userId, projectId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['sceneNumber', 'sceneDescription', 'characters', 'location', 'action', 'dialogue', 'narration', 'camera', 'lighting', 'backgroundDetails', 'previousSceneReference', 'imagePrompt', 'videoPrompt', 'durationSec', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['continuitySummary', 'approvedImagePath', 'approvalStatus', 'imagePrompt', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['narrationAudioPath', 'dialogueAudioPath', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['generatedVideoPath', 'videoJobId', 'videoJobStatus', 'videoJobError', 'updatedAt'])
+                           );
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+        }
+      }
+
+      // Character Library Subcollection
+      match /characters/{characterId} {
+        allow get: if isOwner(userId) && isValidId(characterId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'appearanceDescription', 'clothingDescription', 'voiceProfile', 'voiceLanguage', 'voiceGender', 'characterHistory', 'approvalStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'name', 'appearanceDescription', 'clothingDescription', 'voiceProfile', 'voiceLanguage', 'voiceGender', 'characterHistory', 'faceImagePath', 'fullBodyImagePath', 'approvalStatus', 'createdAt', 'updatedAt']) &&
+                         isValidStudioCharacter(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidStudioCharacter(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['projectId', 'name', 'appearanceDescription', 'clothingDescription', 'voiceProfile', 'voiceLanguage', 'voiceGender', 'characterHistory', 'faceImagePath', 'fullBodyImagePath', 'approvalStatus', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(characterId);
+      }
+
+      // AI Model Registry Subcollection (non-secret metadata only)
+      match /models/{providerId} {
+        allow get: if isOwner(userId) && isValidId(providerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(providerId) &&
+                         incoming().keys().hasAll(['userId', 'providerName', 'modelName', 'capability', 'endpointUrl', 'pricingTier', 'providerStatus', 'enabled', 'preferred', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'providerName', 'modelName', 'capability', 'endpointUrl', 'pricingTier', 'usageLimitNote', 'providerStatus', 'lastError', 'enabled', 'preferred', 'createdAt', 'updatedAt']) &&
+                         isValidAiModelProvider(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(providerId) &&
+                         isValidAiModelProvider(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['providerName', 'modelName', 'capability', 'endpointUrl', 'pricingTier', 'usageLimitNote', 'providerStatus', 'lastError', 'enabled', 'preferred', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(providerId);
+      }
+
+      // Tracked Generation Jobs Subcollection (Terminal state lock once completed)
+      match /jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'jobType', 'providerName', 'jobStatus', 'progressPercent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'sceneId', 'jobType', 'providerName', 'jobStatus', 'progressPercent', 'outputPath', 'errorMessage', 'createdAt', 'updatedAt']) &&
+                         isValidGenerationJob(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         existing().jobStatus != 'completed' &&
+                         isValidGenerationJob(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().jobType == existing().jobType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['providerName', 'jobStatus', 'progressPercent', 'outputPath', 'errorMessage', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Qazi AI Studio",
+  "description": "AI movie creation studio with story processing, character library, scene continuity, image, voice, and video production.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
