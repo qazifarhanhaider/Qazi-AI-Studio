@@ -56,6 +56,25 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Accept Android SDK licenses and install required SDK packages
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          SDKMANAGER_BIN="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER_BIN" ]; then
+            SDKMANAGER_BIN=$(find "$SDK_ROOT/cmdline-tools" -name "sdkmanager" -type f 2>/dev/null | sort -r | head -n 1 || true)
+          fi
+          if [ -n "$SDKMANAGER_BIN" ] && [ -x "$SDKMANAGER_BIN" ]; then
+            echo "Using sdkmanager at $SDKMANAGER_BIN"
+            set +o pipefail
+            yes | "$SDKMANAGER_BIN" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            set -o pipefail
+            "$SDKMANAGER_BIN" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0" || true
+          else
+            echo "Warning: sdkmanager not found; continuing with preinstalled Android SDK."
+          fi
+
       - name: Create temporary debug keystore
         run: |
           if [ -f "./debug.keystore" ]; then
